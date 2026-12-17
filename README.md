@@ -1,0 +1,6 @@
+# Tech Notes & Visuals — Estudos de Design, IA e Engenharia
+
+Anotações técnicas e cards visuais sobre tendências que estudo no dia a dia: design assistido por IA, modelos multimodais, engenharia reversa, integração de APIs e arquitetura de software.
+
+## Índice de estudos
+- **2026-12-16:** [Seedance, Claude e ChatGPT na prática do Design e Prototipação](notas/2026-12-16-seedance-claude-chatgpt-design.md)
