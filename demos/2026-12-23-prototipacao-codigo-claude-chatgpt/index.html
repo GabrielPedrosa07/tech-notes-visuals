@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Protótipo Interativo em Código — Seletor de Planos & Tokens CSS</title>
+  <style>
+    :root {
+      --bg-app: #090c12;
+      --bg-bar: #0e131c;
+      --bg-panel: #111723;
+      --bg-card: #151c2b;
+      --bg-card-active: #182135;
+      --border: #222c40;
+      --border-strong: #32405c;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --accent: #6366f1;
+      --accent-soft: rgba(99, 102, 241, 0.14);
+      --accent-border: rgba(99, 102, 241, 0.52);
+      --accent-text: #a5b4fc;
+      --ok: #10b981;
+      --ok-soft: rgba(16, 185, 129, 0.14);
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --err-soft: rgba(239, 68, 68, 0.14);
+      --radius: 12px;
+      --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-mono: "Cascadia Code", "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-app);
+      color: var(--text-main);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Workbench Bar */
+    .topbar {
+      height: 48px;
+      background: var(--bg-bar);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .dots {
+      display: flex;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #2b354b;
+    }
+    .dot.r { background: #ef4444; opacity: 0.75; }
+    .dot.y { background: #f59e0b; opacity: 0.75; }
+    .dot.g { background: #10b981; opacity: 0.75; }
+
+    .file-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #141b29;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .file-pill span.live-badge {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 8px var(--ok);
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: #0a0e16;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .seg-btn:hover { color: var(--text-main); }
+
+    .seg-btn.active {
+      background: var(--bg-card-active);
+      color: var(--text-main);
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .state-chip {
+      border: 1px solid var(--border);
+      background: #111827;
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .state-chip:hover {
+      border-color: var(--border-strong);
+      color: var(--text-main);
+    }
+
+    .state-chip.active {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent-text);
+    }
+
+    .state-chip.err.active {
+      background: var(--err-soft);
+      border-color: rgba(239, 68, 68, 0.55);
+      color: #fca5a5;
+    }
+
+    /* Main Split Layout */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 352px;
+      min-height: 0;
+    }
+
+    /* Canvas Preview Area */
+    .canvas-area {
+      position: relative;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background-color: #080b11;
+      background-image: radial-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+      background-size: 18px 18px;
+      overflow: hidden;
+    }
+
+    .browser-frame {
+      width: 100%;
+      max-width: 860px;
+      background: #0d121c;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+      transition: max-width 0.22s ease;
+    }
+
+    .browser-frame.mobile {
+      max-width: 390px;
+    }
+
+    .browser-head {
+      height: 36px;
+      background: #121826;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+    }
+
+    .url-bar {
+      background: #0a0e16;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      width: 300px;
+      text-align: center;
+    }
+
+    .viewport-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .proto-body {
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Prototype Header */
+    .proto-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .proto-title-group h1 {
+      font-size: 19px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+    }
+
+    .proto-title-group p {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .billing-toggle {
+      display: inline-flex;
+      align-items: center;
+      background: #090d15;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 3px;
+      gap: 4px;
+    }
+
+    .bill-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .bill-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .save-pill {
+      font-size: 10.5px;
+      font-weight: 600;
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+
+    .bill-btn.active .save-pill {
+      background: rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+    }
+
+    /* Plan Cards Grid */
+    .plans-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .browser-frame.mobile .plans-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .plan-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      position: relative;
+    }
+
+    .plan-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+
+    .plan-card.selected {
+      background: var(--bg-card-active);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent-border), 0 12px 26px -12px rgba(99, 102, 241, 0.4);
+    }
+
+    .plan-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .plan-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .plan-badge {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      border: 1px solid var(--accent-border);
+    }
+
+    .plan-price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      margin-top: 6px;
+    }
+
+    .plan-price {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--text-main);
+    }
+
+    .plan-period {
+      font-size: 11.5px;
+      color: var(--text-dim);
+    }
+
+    .plan-desc {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      margin-top: 4px;
+    }
+
+    .plan-features {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(34, 44, 64, 0.7);
+    }
+
+    .plan-features li {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .check-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      background: var(--ok-soft);
+      color: var(--ok);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    /* Interactive Quota Slider + Checkout Bar */
+    .usage-bar-box {
+      background: #101624;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .slider-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .slider-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+
+    .slider-labels span.title { color: var(--text-muted); font-weight: 500; }
+    .slider-labels span.val {
+      font-family: var(--font-mono);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #1e293b;
+      border-radius: 999px;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #ffffff;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    }
+
+    .cta-col {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .summary-total {
+      text-align: right;
+    }
+
+    .summary-total .lbl {
+      font-size: 10.5px;
+      color: var(--text-dim);
+      display: block;
+    }
+
+    .summary-total .amt {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .primary-btn {
+      background: var(--accent);
+      color: #ffffff;
+      border: 0;
+      border-radius: 9px;
+      padding: 10px 16px;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: filter 0.15s ease, transform 0.1s ease;
+    }
+
+    .primary-btn:hover { filter: brightness(1.08); }
+    .primary-btn:active { transform: scale(0.98); }
+
+    .primary-btn.loading {
+      opacity: 0.85;
+      cursor: wait;
+    }
+
+    .status-banner {
+      display: none;
+      border-radius: 9px;
+      padding: 9px 13px;
+      font-size: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .status-banner.show { display: flex; }
+
+    .status-banner.error {
+      background: var(--err-soft);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fecaca;
+    }
+
+    .status-banner.success {
+      background: var(--ok-soft);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #a7f3d0;
+    }
+
+    /* Wireframe Mode Overrides */
+    .browser-frame.wireframe .proto-body {
+      filter: grayscale(1);
+    }
+    .browser-frame.wireframe .plan-card {
+      background: #10141d;
+      border-style: dashed;
+      border-color: #334155;
+      box-shadow: none;
+    }
+    .browser-frame.wireframe .plan-card.selected {
+      border-style: solid;
+      border-color: #94a3b8;
+    }
+    .browser-frame.wireframe .plan-badge,
+    .browser-frame.wireframe .save-pill {
+      background: #1e293b;
+      color: #94a3b8;
+      border-color: #334155;
+    }
+    .browser-frame.wireframe .primary-btn,
+    .browser-frame.wireframe .bill-btn.active {
+      background: #334155;
+      color: #e2e8f0;
+    }
+
+    /* Right Inspector Sidebar */
+    .inspector {
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .inspector-sec {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .inspector-sec:last-child {
+      border-bottom: 0;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sec-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+    }
+
+    .token-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      background: #0c111b;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+    }
+
+    .token-key {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .token-val {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatches {
+      display: flex;
+      gap: 7px;
+    }
+
+    .swatch-btn {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0c111b;
+      color: var(--text-muted);
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+
+    .swatch-btn.active {
+      border-color: var(--accent);
+      color: var(--text-main);
+      background: var(--bg-card-active);
+    }
+
+    .swatch-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .code-box {
+      background: #080c14;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 11px 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.55;
+      color: #cbd5e1;
+      overflow: auto;
+      white-space: pre;
+    }
+
+    .code-box .k { color: #7dd3fc; }
+    .code-box .s { color: #86efac; }
+    .code-box .n { color: #fda4af; }
+
+    .mini-copy {
+      border: 1px solid var(--border);
+      background: #141c2c;
+      color: var(--text-muted);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .mini-copy:hover { color: var(--text-main); border-color: var(--border-strong); }
+
+    .spinner {
+      width: 13px;
+      height: 13px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #ffffff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="dots">
+        <span class="dot r"></span>
+        <span class="dot y"></span>
+        <span class="dot g"></span>
+      </div>
+      <div class="file-pill">
+        <span class="live-badge"></span>
+        <span>billing-selector.html</span>
+      </div>
+    </div>
+
+    <div class="segmented" role="group" aria-label="Modo de visualização">
+      <button class="seg-btn" id="modeWireframe" type="button">Wireframe Base</button>
+      <button class="seg-btn active" id="modeProto" type="button">Protótipo Interativo</button>
+    </div>
+
+    <div class="topbar-right">
+      <button class="state-chip active" data-state="ready" type="button">Pronto</button>
+      <button class="state-chip" data-state="loading" type="button">Processando</button>
+      <button class="state-chip err" data-state="error" type="button">Cartão Recusado</button>
+      <button class="state-chip" id="viewportBtn" type="button">1280px</button>
+    </div>
+  </header>
+
+  <!-- Main Workbench -->
+  <main class="workspace">
+    <!-- Live Browser Preview -->
+    <section class="canvas-area">
+      <div class="browser-frame" id="browserFrame">
+        <div class="browser-head">
+          <div class="dots">
+            <span class="dot"></span>
+            <span class="dot"></span>
+            <span class="dot"></span>
+          </div>
+          <div class="url-bar">preview.local/billing-selector</div>
+          <div class="viewport-badge" id="vpBadge">Desktop · 1280×720</div>
+        </div>
+
+        <div class="proto-body">
+          <div class="proto-header">
+            <div class="proto-title-group">
+              <h1>Escolha o plano da sua API</h1>
+              <p>Simule volume mensal de requisições e troque entre ciclo mensal ou anual.</p>
+            </div>
+            <div class="billing-toggle">
+              <button class="bill-btn" id="billMonthly" type="button">Mensal</button>
+              <button class="bill-btn active" id="billAnnual" type="button">
+                Anual <span class="save-pill">-20%</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Plans -->
+          <div class="plans-grid" id="plansGrid">
+            <article class="plan-card" data-plan="starter">
+              <div>
+                <div class="plan-top">
+                  <span class="plan-name">Starter</span>
+                </div>
+                <div class="plan-price-row">
+                  <span class="plan-price" data-monthly="49" data-annual="39">R$ 39</span>
+                  <span class="plan-period">/mês</span>
+                </div>
+                <p class="plan-desc">Para projetos pessoais e ambientes de homologação.</p>
+              </div>
+              <ul class="plan-features">
+                <li><span class="check-dot">✓</span> 100 mil req/mês inclusas</li>
+                <li><span class="check-dot">✓</span> 2 webhooks ativos</li>
+                <li><span class="check-dot">✓</span> Logs retidos por 7 dias</li>
+              </ul>
+            </article>
+
+            <article class="plan-card selected" data-plan="pro">
+              <div>
+                <div class="plan-top">
+                  <span class="plan-name">Pro</span>
+                  <span class="plan-badge">Recomendado</span>
+                </div>
+                <div class="plan-price-row">
+                  <span class="plan-price" data-monthly="149" data-annual="119">R$ 119</span>
+                  <span class="plan-period">/mês</span>
+                </div>
+                <p class="plan-desc">Para APIs em produção com fila e reprocessamento.</p>
+              </div>
+              <ul class="plan-features">
+                <li><span class="check-dot">✓</span> Até 1M req/mês escaláveis</li>
+                <li><span class="check-dot">✓</span> Retries automáticos + DLQ</li>
+                <li><span class="check-dot">✓</span> Métricas em tempo real</li>
+              </ul>
+            </article>
+
+            <article class="plan-card" data-plan="scale">
+              <div>
+                <div class="plan-top">
+                  <span class="plan-name">Scale</span>
+                </div>
+                <div class="plan-price-row">
+                  <span class="plan-price" data-monthly="399" data-annual="319">R$ 319</span>
+                  <span class="plan-period">/mês</span>
+                </div>
+                <p class="plan-desc">Para alto volume com SLA dedicado e multi-região.</p>
+              </div>
+              <ul class="plan-features">
+                <li><span class="check-dot">✓</span> 5M+ req/mês dedicadas</li>
+                <li><span class="check-dot">✓</span> Auditoria e SSO corporativo</li>
+                <li><span class="check-dot">✓</span> Suporte prioritário</li>
+              </ul>
+            </article>
+          </div>
+
+          <!-- Usage Slider + Checkout -->
+          <div class="usage-bar-box">
+            <div class="slider-col">
+              <div class="slider-labels">
+                <span class="title">Volume estimado de chamadas</span>
+                <span class="val" id="reqVal">250.000 req/mês</span>
+              </div>
+              <input id="reqSlider" type="range" min="50" max="1000" step="50" value="250" />
+            </div>
+            <div class="cta-col">
+              <div class="summary-total">
+                <span class="lbl">Total estimado</span>
+                <span class="amt" id="totalAmt">R$ 119/mês</span>
+              </div>
+              <button class="primary-btn" id="confirmBtn" type="button">
+                Confirmar plano Pro
+              </button>
+            </div>
+          </div>
+
+          <!-- Inline Validation Banner -->
+          <div class="status-banner" id="statusBanner">
+            <span id="statusMsg"></span>
+            <button class="mini-copy" id="retryBtn" type="button" style="display:none;">Tentar novamente</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Inspector Sidebar -->
+    <aside class="inspector">
+      <div class="inspector-sec">
+        <div class="sec-head">
+          <span class="sec-title">Paleta de Tokens CSS</span>
+        </div>
+        <div class="swatches">
+          <button class="swatch-btn active" data-theme="indigo" type="button">
+            <span class="swatch-dot" style="background:#6366f1;"></span> Indigo
+          </button>
+          <button class="swatch-btn" data-theme="emerald" type="button">
+            <span class="swatch-dot" style="background:#10b981;"></span> Emerald
+          </button>
+          <button class="swatch-btn" data-theme="sky" type="button">
+            <span class="swatch-dot" style="background:#0ea5e9;"></span> Sky
+          </button>
+        </div>
+        <div class="token-row">
+          <span class="token-key">--accent</span>
+          <span class="token-val" id="tokAccent">#6366f1</span>
+        </div>
+        <div class="token-row">
+          <span class="token-key">--radius-card</span>
+          <span class="token-val">12px</span>
+        </div>
+      </div>
+
+      <div class="inspector-sec">
+        <div class="sec-head">
+          <span class="sec-title">Estado Reativo (DOM)</span>
+        </div>
+        <pre class="code-box" id="stateJson"></pre>
+      </div>
+
+      <div class="inspector-sec">
+        <div class="sec-head">
+          <span class="sec-title">Snippet Tailwind / HTML</span>
+          <button class="mini-copy" id="copyBtn" type="button">Copiar</button>
+        </div>
+        <pre class="code-box" id="tailwindBox"></pre>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const state = {
+      mode: "prototype",
+      plan: "pro",
+      billing: "annual",
+      requestsK: 250,
+      uiStatus: "ready",
+      viewport: "desktop",
+      theme: "indigo"
+    };
+
+    const prices = {
+      starter: { monthly: 49, annual: 39, label: "Starter" },
+      pro: { monthly: 149, annual: 119, label: "Pro" },
+      scale: { monthly: 399, annual: 319, label: "Scale" }
+    };
+
+    const themes = {
+      indigo: { accent: "#6366f1", soft: "rgba(99, 102, 241, 0.14)", border: "rgba(99, 102, 241, 0.52)", text: "#a5b4fc" },
+      emerald: { accent: "#10b981", soft: "rgba(16, 185, 129, 0.14)", border: "rgba(16, 185, 129, 0.52)", text: "#6ee7b7" },
+      sky: { accent: "#0ea5e9", soft: "rgba(14, 165, 233, 0.14)", border: "rgba(14, 165, 233, 0.52)", text: "#7dd3fc" }
+    };
+
+    const browserFrame = document.getElementById("browserFrame");
+    const confirmBtn = document.getElementById("confirmBtn");
+    const statusBanner = document.getElementById("statusBanner");
+    const statusMsg = document.getElementById("statusMsg");
+    const retryBtn = document.getElementById("retryBtn");
+    const reqSlider = document.getElementById("reqSlider");
+
+    function formatReq(k) {
+      return k >= 1000 ? "1.000.000 req/mês" : `${k}.000 req/mês`;
+    }
+
+    function render() {
+      // Mode
+      browserFrame.classList.toggle("wireframe", state.mode === "wireframe");
+      document.getElementById("modeWireframe").classList.toggle("active", state.mode === "wireframe");
+      document.getElementById("modeProto").classList.toggle("active", state.mode === "prototype");
+
+      // Viewport
+      const isMobile = state.viewport === "mobile";
+      browserFrame.classList.toggle("mobile", isMobile);
+      document.getElementById("viewportBtn").textContent = isMobile ? "390px" : "1280px";
+      document.getElementById("vpBadge").textContent = isMobile ? "Mobile · 390×844" : "Desktop · 1280×720";
+
+      // Billing
+      document.getElementById("billMonthly").classList.toggle("active", state.billing === "monthly");
+      document.getElementById("billAnnual").classList.toggle("active", state.billing === "annual");
+
+      // Cards
+      document.querySelectorAll(".plan-card").forEach((card) => {
+        const key = card.dataset.plan;
+        card.classList.toggle("selected", key === state.plan);
+        const priceEl = card.querySelector(".plan-price");
+        priceEl.textContent = `R$ ${prices[key][state.billing]}`;
+      });
+
+      // Slider + Total
+      const extra = state.requestsK > 250 && state.plan === "starter" ? 30 : 0;
+      const base = prices[state.plan][state.billing];
+      const total = base + extra;
+      document.getElementById("reqVal").textContent = formatReq(state.requestsK);
+      document.getElementById("totalAmt").textContent = `R$ ${total}/mês`;
+
+      // UI State chips & button
+      document.querySelectorAll(".state-chip[data-state]").forEach((chip) => {
+        chip.classList.toggle("active", chip.dataset.state === state.uiStatus);
+      });
+
+      confirmBtn.classList.toggle("loading", state.uiStatus === "loading");
+      statusBanner.classList.remove("show", "error", "success");
+      retryBtn.style.display = "none";
+
+      if (state.uiStatus === "loading") {
+        confirmBtn.innerHTML = `<span class="spinner"></span> Validando assinatura...`;
+      } else if (state.uiStatus === "error") {
+        confirmBtn.textContent = `Confirmar plano ${prices[state.plan].label}`;
+        statusBanner.classList.add("show", "error");
+        statusMsg.textContent = "Pagamento não autorizado pelo emissor. Troque o cartão ou tente novamente.";
+        retryBtn.style.display = "inline-block";
+      } else if (state.uiStatus === "confirmed") {
+        confirmBtn.textContent = `Plano ${prices[state.plan].label} ativo ✓`;
+        statusBanner.classList.add("show", "success");
+        statusMsg.textContent = `Assinatura ${prices[state.plan].label} (${state.billing === "annual" ? "Anual" : "Mensal"}) simulada com sucesso.`;
+      } else {
+        confirmBtn.textContent = `Confirmar plano ${prices[state.plan].label}`;
+      }
+
+      // Inspector JSON
+      document.getElementById("stateJson").innerHTML =
+`{
+  <span class="k">"mode"</span>: <span class="s">"${state.mode}"</span>,
+  <span class="k">"plan"</span>: <span class="s">"${state.plan}"</span>,
+  <span class="k">"billing"</span>: <span class="s">"${state.billing}"</span>,
+  <span class="k">"requests"</span>: <span class="n">${state.requestsK * 1000}</span>,
+  <span class="k">"totalBRL"</span>: <span class="n">${total}</span>,
+  <span class="k">"status"</span>: <span class="s">"${state.uiStatus}"</span>
+}`;
+
+      // Tailwind snippet
+      const borderClass = state.mode === "wireframe" ? "border-dashed border-slate-700" : "border-indigo-500/60 bg-slate-900/90";
+      document.getElementById("tailwindBox").textContent =
+`<article class="rounded-xl border p-4
+  ${borderClass}">
+  <div class="flex justify-between">
+    <h3 class="font-semibold">${prices[state.plan].label}</h3>
+    <span class="text-xs px-2 rounded-full">
+      ${state.billing === "annual" ? "-20% anual" : "mensal"}
+    </span>
+  </div>
+  <p class="text-2xl font-bold mt-2">
+    R$ ${total}/mês
+  </p>
+</article>`;
+    }
+
+    // Event bindings
+    document.getElementById("modeWireframe").onclick = () => { state.mode = "wireframe"; render(); };
+    document.getElementById("modeProto").onclick = () => { state.mode = "prototype"; render(); };
+    document.getElementById("billMonthly").onclick = () => { state.billing = "monthly"; render(); };
+    document.getElementById("billAnnual").onclick = () => { state.billing = "annual"; render(); };
+    document.getElementById("viewportBtn").onclick = () => {
+      state.viewport = state.viewport === "desktop" ? "mobile" : "desktop";
+      render();
+    };
+
+    document.querySelectorAll(".plan-card").forEach((card) => {
+      card.onclick = () => {
+        state.plan = card.dataset.plan;
+        if (state.uiStatus === "confirmed") state.uiStatus = "ready";
+        render();
+      };
+    });
+
+    reqSlider.oninput = (e) => {
+      state.requestsK = Number(e.target.value);
+      render();
+    };
+
+    document.querySelectorAll(".state-chip[data-state]").forEach((chip) => {
+      chip.onclick = () => {
+        state.uiStatus = chip.dataset.state;
+        render();
+      };
+    });
+
+    confirmBtn.onclick = () => {
+      state.uiStatus = "loading";
+      render();
+      setTimeout(() => {
+        state.uiStatus = "confirmed";
+        render();
+      }, 650);
+    };
+
+    retryBtn.onclick = () => {
+      state.uiStatus = "ready";
+      render();
+    };
+
+    document.querySelectorAll(".swatch-btn").forEach((btn) => {
+      btn.onclick = () => {
+        const t = themes[btn.dataset.theme];
+        state.theme = btn.dataset.theme;
+        document.documentElement.style.setProperty("--accent", t.accent);
+        document.documentElement.style.setProperty("--accent-soft", t.soft);
+        document.documentElement.style.setProperty("--accent-border", t.border);
+        document.documentElement.style.setProperty("--accent-text", t.text);
+        document.getElementById("tokAccent").textContent = t.accent;
+        document.querySelectorAll(".swatch-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        render();
+      };
+    });
+
+    document.getElementById("copyBtn").onclick = () => {
+      navigator.clipboard?.writeText(document.getElementById("tailwindBox").textContent);
+      const b = document.getElementById("copyBtn");
+      b.textContent = "Copiado";
+      setTimeout(() => { b.textContent = "Copiar"; }, 1200);
+    };
+
+    render();
+  </script>
+</body>
+</html>
