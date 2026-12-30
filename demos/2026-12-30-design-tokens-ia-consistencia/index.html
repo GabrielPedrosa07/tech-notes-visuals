@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Design Tokens & Consistência em UI Gerada com IA</title>
+  <style>
+    :root {
+      /* Workbench chrome (fixed) */
+      --wb-bg: #080b10;
+      --wb-bar: #0d121b;
+      --wb-panel: #101622;
+      --wb-border: #1e293b;
+      --wb-text: #f1f5f9;
+      --wb-muted: #94a3b8;
+      --wb-dim: #64748b;
+      --wb-mono: "Cascadia Code", "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+      --wb-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+
+      /* Active Semantic Product Tokens (driven by selected brand/theme) */
+      --surface-canvas: #0b101b;
+      --surface-card: #121928;
+      --surface-elevated: #172033;
+      --surface-input: #0d1320;
+      --border-subtle: #232f46;
+      --border-strong: #334466;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --action-primary: #10b981;
+      --action-primary-hover: #059669;
+      --action-primary-fg: #041d15;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --accent-border: rgba(16, 185, 129, 0.42);
+      --accent-text: #6ee7b7;
+      --status-warn: #f59e0b;
+      --status-warn-soft: rgba(245, 158, 11, 0.14);
+      --radius-card: 12px;
+      --radius-control: 8px;
+      --space-card: 18px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--wb-sans);
+      background: var(--wb-bg);
+      color: var(--wb-text);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Workbench Bar */
+    .topbar {
+      height: 48px;
+      background: var(--wb-bar);
+      border-bottom: 1px solid var(--wb-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .dots {
+      display: flex;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+    .dot.r { background: #ef4444; opacity: 0.78; }
+    .dot.y { background: #f59e0b; opacity: 0.78; }
+    .dot.g { background: #10b981; opacity: 0.78; }
+
+    .file-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: #131b29;
+      border: 1px solid var(--wb-border);
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-family: var(--wb-mono);
+      font-size: 12px;
+      color: var(--wb-muted);
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+    }
+
+    .spec-tag {
+      font-family: var(--wb-mono);
+      font-size: 11px;
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: #090d14;
+      border: 1px solid var(--wb-border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--wb-muted);
+      font-family: var(--wb-sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .seg-btn:hover { color: var(--wb-text); }
+    .seg-btn.active {
+      background: #192234;
+      color: var(--wb-text);
+      box-shadow: inset 0 0 0 1px #334155;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .preset-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--wb-border);
+      background: #111827;
+      color: var(--wb-muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .preset-btn:hover {
+      border-color: #334155;
+      color: var(--wb-text);
+    }
+
+    .preset-btn.active {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: #475569;
+      color: var(--wb-text);
+    }
+
+    .swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    /* Main Split Layout */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 410px;
+      min-height: 0;
+    }
+
+    /* Left: Product UI Preview Stage */
+    .stage {
+      background:
+        radial-gradient(circle at 1px 1px, rgba(148, 163, 184, 0.12) 1px, transparent 0);
+      background-size: 22px 22px;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+    }
+
+    .app-frame {
+      background: var(--surface-canvas);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+      transition: all 0.2s ease;
+    }
+
+    .app-frame-bar {
+      height: 36px;
+      background: rgba(255, 255, 255, 0.02);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .app-url {
+      font-family: var(--wb-mono);
+      font-size: 11px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-subtle);
+      padding: 2px 12px;
+      border-radius: 6px;
+    }
+
+    .app-body {
+      padding: 18px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .app-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .app-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .app-eyebrow {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent-text);
+    }
+
+    .app-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+    }
+
+    .env-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--accent-text);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    /* Metrics row */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .metric-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-card);
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: all 0.2s ease;
+    }
+
+    .metric-label {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .metric-val-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .metric-val {
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+    }
+
+    .metric-delta {
+      font-family: var(--wb-mono);
+      font-size: 11px;
+      color: var(--accent-text);
+      background: var(--accent-soft);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    /* Two-column product area */
+    .product-cols {
+      display: grid;
+      grid-template-columns: 1.12fr 0.88fr;
+      gap: 12px;
+    }
+
+    .panel-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-card);
+      padding: var(--space-card);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: all 0.2s ease;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .card-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .card-sub {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-label {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .field-input {
+      width: 100%;
+      background: var(--surface-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-control);
+      color: var(--text-primary);
+      font-family: var(--wb-sans);
+      font-size: 12.5px;
+      padding: 8px 10px;
+      outline: none;
+    }
+
+    .field-input:focus {
+      border-color: var(--action-primary);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .btn-primary {
+      flex: 1;
+      border: 0;
+      background: var(--action-primary);
+      color: var(--action-primary-fg);
+      font-family: var(--wb-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 9px 14px;
+      border-radius: var(--radius-control);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-primary:hover { background: var(--action-primary-hover); }
+
+    .btn-secondary {
+      border: 1px solid var(--border-strong);
+      background: var(--surface-elevated);
+      color: var(--text-primary);
+      font-family: var(--wb-sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 9px 12px;
+      border-radius: var(--radius-control);
+      cursor: pointer;
+    }
+
+    /* Releases / activity list */
+    .release-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .release-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 10px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-control);
+    }
+
+    .release-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .release-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      font-family: var(--wb-mono);
+    }
+
+    .release-time {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .badge-ok {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent-text);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .badge-warn {
+      font-size: 11px;
+      font-weight: 600;
+      color: #fcd34d;
+      background: var(--status-warn-soft);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .notice-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-radius: var(--radius-control);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      font-size: 11.5px;
+      color: var(--text-primary);
+    }
+
+    .notice-bar code {
+      font-family: var(--wb-mono);
+      font-size: 11px;
+      color: var(--accent-text);
+    }
+
+    /* "Drifted / Unconstrained AI" simulation mode */
+    .app-frame.drifted .metric-card:nth-child(1) { border-radius: 20px; border-color: #3b82f6; background: #1e293b; }
+    .app-frame.drifted .metric-card:nth-child(2) { border-radius: 4px; border-color: #a855f7; background: #18181b; }
+    .app-frame.drifted .metric-card:nth-child(3) { border-radius: 14px; border-color: #06b6d4; background: #0f172a; }
+    .app-frame.drifted .panel-card:nth-child(1) { border-radius: 18px; background: #171717; border-color: #3f3f46; }
+    .app-frame.drifted .panel-card:nth-child(2) { border-radius: 6px; background: #111827; border-color: #374151; }
+    .app-frame.drifted .btn-primary { background: #2563eb; color: #ffffff; border-radius: 999px; }
+    .app-frame.drifted .btn-secondary { background: #27272a; border-color: #71717a; border-radius: 4px; }
+    .app-frame.drifted .field-input { border-radius: 16px; border-color: #4f46e5; background: #09090b; }
+    .app-frame.drifted .env-pill { background: rgba(168, 85, 247, 0.2); border-color: #a855f7; color: #e9d5ff; }
+    .app-frame.drifted .notice-bar { background: rgba(59, 130, 246, 0.16); border-color: #3b82f6; }
+
+    /* Right Inspector Panel */
+    .inspector {
+      background: var(--wb-panel);
+      border-left: 1px solid var(--wb-border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .insp-section {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--wb-border);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .insp-section:last-child {
+      border-bottom: 0;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .insp-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--wb-dim);
+    }
+
+    .audit-pill {
+      font-family: var(--wb-mono);
+      font-size: 10.5px;
+      text-transform: none;
+      letter-spacing: 0;
+      padding: 2px 7px;
+      border-radius: 999px;
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .audit-pill.warn {
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .token-table {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .token-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #0a0f18;
+      border: 1px solid var(--wb-border);
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-family: var(--wb-mono);
+      font-size: 11.5px;
+    }
+
+    .token-name { color: #cbd5e1; }
+    .token-val {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #94a3b8;
+    }
+
+    .token-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--wb-muted);
+    }
+
+    .control-row input[type="range"] {
+      width: 140px;
+      accent-color: #10b981;
+      cursor: pointer;
+    }
+
+    .code-box {
+      flex: 1;
+      background: #090d14;
+      border: 1px solid var(--wb-border);
+      border-radius: 8px;
+      padding: 11px 12px;
+      font-family: var(--wb-mono);
+      font-size: 11.2px;
+      line-height: 1.5;
+      color: #cbd5e1;
+      overflow: hidden;
+      white-space: pre;
+    }
+
+    .c-k { color: #7dd3fc; }
+    .c-s { color: #86efac; }
+    .c-p { color: #94a3b8; }
+    .c-a { color: #fcd34d; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="dots">
+        <span class="dot r"></span>
+        <span class="dot y"></span>
+        <span class="dot g"></span>
+      </div>
+      <div class="file-pill">
+        <span class="live-dot"></span>
+        <span>tokens.json → @theme</span>
+      </div>
+      <span class="spec-tag">W3C DTCG 2025.10</span>
+    </div>
+
+    <div class="segmented" role="tablist" aria-label="Modo de geração da UI">
+      <button class="seg-btn active" id="mode-tokens" onclick="setMode('tokens')">Com Tokens Semânticos</button>
+      <button class="seg-btn" id="mode-drift" onclick="setMode('drift')">Sem Guardrails (Genérico)</button>
+    </div>
+
+    <div class="topbar-right">
+      <button class="preset-btn active" data-theme="emerald" onclick="setTheme('emerald')">
+        <span class="swatch" style="background:#10b981"></span>Emerald
+      </button>
+      <button class="preset-btn" data-theme="indigo" onclick="setTheme('indigo')">
+        <span class="swatch" style="background:#6366f1"></span>Indigo
+      </button>
+      <button class="preset-btn" data-theme="amber" onclick="setTheme('amber')">
+        <span class="swatch" style="background:#f59e0b"></span>Amber
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="stage">
+      <div class="app-frame" id="app-frame">
+        <div class="app-frame-bar">
+          <span>console.produto.local</span>
+          <span class="app-url">app / ambientes / producao</span>
+          <span id="frame-badge">100% tokens</span>
+        </div>
+
+        <div class="app-body">
+          <div class="app-header">
+            <div class="app-title-group">
+              <span class="app-eyebrow" id="ui-eyebrow">Painel de Releases</span>
+              <h1 class="app-title">Configuração de Webhook & Deploy</h1>
+            </div>
+            <span class="env-pill" id="ui-env-pill">Produção · Saudável</span>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-card">
+              <span class="metric-label">Entregas hoje</span>
+              <div class="metric-val-row">
+                <strong class="metric-val">14.280</strong>
+                <span class="metric-delta">99.94%</span>
+              </div>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Latência p95</span>
+              <div class="metric-val-row">
+                <strong class="metric-val">84 ms</strong>
+                <span class="metric-delta">-12 ms</span>
+              </div>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Tokens ativos</span>
+              <div class="metric-val-row">
+                <strong class="metric-val" id="metric-tokens">18 / 18</strong>
+                <span class="metric-delta" id="metric-audit">AA OK</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="product-cols">
+            <div class="panel-card">
+              <div class="card-head">
+                <strong class="card-title">Endpoint de Notificações</strong>
+                <span class="card-sub">Assinado via HMAC-SHA256</span>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="ep-url">URL de destino</label>
+                <input class="field-input" id="ep-url" type="text" value="https://api.exemplo.dev/webhooks/pedidos" />
+              </div>
+
+              <div class="field-row">
+                <div class="field-group">
+                  <label class="field-label" for="ep-retry">Tentativas</label>
+                  <input class="field-input" id="ep-retry" type="text" value="5x backoff" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="ep-timeout">Timeout</label>
+                  <input class="field-input" id="ep-timeout" type="text" value="3000 ms" />
+                </div>
+              </div>
+
+              <div class="btn-row">
+                <button class="btn-primary" id="save-btn" onclick="flashSaved()">Salvar alterações</button>
+                <button class="btn-secondary" onclick="flashTest()">Testar envio</button>
+              </div>
+            </div>
+
+            <div class="panel-card">
+              <div class="card-head">
+                <strong class="card-title">Últimos eventos</strong>
+                <span class="card-sub">Tempo real</span>
+              </div>
+
+              <div class="release-list">
+                <div class="release-item">
+                  <div class="release-meta">
+                    <span class="release-name">order.confirmed</span>
+                    <span class="release-time">há 2 min · 78 ms</span>
+                  </div>
+                  <span class="badge-ok">200 OK</span>
+                </div>
+                <div class="release-item">
+                  <div class="release-meta">
+                    <span class="release-name">invoice.settled</span>
+                    <span class="release-time">há 9 min · 91 ms</span>
+                  </div>
+                  <span class="badge-ok">200 OK</span>
+                </div>
+                <div class="release-item">
+                  <div class="release-meta">
+                    <span class="release-name">retry.scheduled</span>
+                    <span class="release-time">há 18 min · 310 ms</span>
+                  </div>
+                  <span class="badge-warn">429 Retry</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="notice-bar" id="notice-bar">
+            <span id="notice-text">Superfícies, raios e estados vinculados a variáveis semânticas em <code>@theme</code>.</span>
+            <code id="notice-code">0 valores hardcoded</code>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="inspector">
+      <div class="insp-section">
+        <div class="insp-label">
+          <span>Auditoria de Consistência</span>
+          <span class="audit-pill" id="audit-pill">0 desvios detectados</span>
+        </div>
+        <div class="token-table">
+          <div class="token-row">
+            <span class="token-name">--surface-card</span>
+            <span class="token-val">
+              <span class="token-dot" id="dot-surface" style="background:#121928"></span>
+              <span id="val-surface">#121928</span>
+            </span>
+          </div>
+          <div class="token-row">
+            <span class="token-name">--action-primary</span>
+            <span class="token-val">
+              <span class="token-dot" id="dot-action" style="background:#10b981"></span>
+              <span id="val-action">#10b981</span>
+            </span>
+          </div>
+          <div class="token-row">
+            <span class="token-name">--radius-card</span>
+            <span class="token-val" id="val-radius">12px</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="insp-section">
+        <div class="insp-label">
+          <span>Ajuste ao Vivo</span>
+          <span id="radius-readout">12px / 8px</span>
+        </div>
+        <div class="control-row">
+          <span>Raio dos cards</span>
+          <input type="range" id="radius-slider" min="4" max="18" value="12" oninput="updateRadius(this.value)" />
+        </div>
+      </div>
+
+      <div class="insp-section">
+        <div class="insp-label">
+          <span>Contrato para IA (DTCG → CSS)</span>
+          <span>CLAUDE.md + @theme</span>
+        </div>
+        <div class="code-box" id="code-box"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const THEMES = {
+      emerald: {
+        surfaceCanvas: "#0b101b",
+        surfaceCard: "#121928",
+        surfaceElevated: "#172033",
+        surfaceInput: "#0d1320",
+        borderSubtle: "#232f46",
+        borderStrong: "#334466",
+        actionPrimary: "#10b981",
+        actionHover: "#059669",
+        actionFg: "#041d15",
+        accentSoft: "rgba(16, 185, 129, 0.14)",
+        accentBorder: "rgba(16, 185, 129, 0.42)",
+        accentText: "#6ee7b7",
+        oklch: "oklch(0.696 0.17 162.48)"
+      },
+      indigo: {
+        surfaceCanvas: "#0a0d18",
+        surfaceCard: "#12172a",
+        surfaceElevated: "#182039",
+        surfaceInput: "#0c1020",
+        borderSubtle: "#252f4d",
+        borderStrong: "#394873",
+        actionPrimary: "#6366f1",
+        actionHover: "#4f46e5",
+        actionFg: "#ffffff",
+        accentSoft: "rgba(99, 102, 241, 0.15)",
+        accentBorder: "rgba(99, 102, 241, 0.45)",
+        accentText: "#a5b4fc",
+        oklch: "oklch(0.585 0.233 277.12)"
+      },
+      amber: {
+        surfaceCanvas: "#110f0b",
+        surfaceCard: "#1b1711",
+        surfaceElevated: "#251f16",
+        surfaceInput: "#14110c",
+        borderSubtle: "#362d1f",
+        borderStrong: "#4d402b",
+        actionPrimary: "#f59e0b",
+        actionHover: "#d97706",
+        actionFg: "#1f1402",
+        accentSoft: "rgba(245, 158, 11, 0.14)",
+        accentBorder: "rgba(245, 158, 11, 0.42)",
+        accentText: "#fcd34d",
+        oklch: "oklch(0.769 0.188 70.08)"
+      }
+    };
+
+    let currentTheme = "emerald";
+    let currentMode = "tokens";
+    let currentRadius = 12;
+
+    function setTheme(name) {
+      currentTheme = name;
+      const t = THEMES[name];
+      const r = document.documentElement.style;
+      r.setProperty("--surface-canvas", t.surfaceCanvas);
+      r.setProperty("--surface-card", t.surfaceCard);
+      r.setProperty("--surface-elevated", t.surfaceElevated);
+      r.setProperty("--surface-input", t.surfaceInput);
+      r.setProperty("--border-subtle", t.borderSubtle);
+      r.setProperty("--border-strong", t.borderStrong);
+      r.setProperty("--action-primary", t.actionPrimary);
+      r.setProperty("--action-primary-hover", t.actionHover);
+      r.setProperty("--action-primary-fg", t.actionFg);
+      r.setProperty("--accent-soft", t.accentSoft);
+      r.setProperty("--accent-border", t.accentBorder);
+      r.setProperty("--accent-text", t.accentText);
+
+      document.querySelectorAll(".preset-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.theme === name);
+      });
+
+      renderInspector();
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      const frame = document.getElementById("app-frame");
+      const isDrift = mode === "drift";
+      frame.classList.toggle("drifted", isDrift);
+
+      document.getElementById("mode-tokens").classList.toggle("active", !isDrift);
+      document.getElementById("mode-drift").classList.toggle("active", isDrift);
+
+      document.getElementById("frame-badge").textContent = isDrift ? "7 hex hardcoded" : "100% tokens";
+      document.getElementById("metric-tokens").textContent = isDrift ? "4 / 18" : "18 / 18";
+      document.getElementById("metric-audit").textContent = isDrift ? "Drift" : "AA OK";
+
+      const auditPill = document.getElementById("audit-pill");
+      auditPill.textContent = isDrift ? "7 valores soltos (AI drift)" : "0 desvios detectados";
+      auditPill.classList.toggle("warn", isDrift);
+
+      document.getElementById("notice-text").innerHTML = isDrift
+        ? "Sem regras em <code>CLAUDE.md</code>: cada bloco inventou raio, borda e azul genérico."
+        : "Superfícies, raios e estados vinculados a variáveis semânticas em <code>@theme</code>.";
+      document.getElementById("notice-code").textContent = isDrift
+        ? "#2563eb / 20px / 4px"
+        : "0 valores hardcoded";
+
+      renderInspector();
+    }
+
+    function updateRadius(val) {
+      currentRadius = Number(val);
+      const ctrl = Math.max(4, Math.round(currentRadius * 0.68));
+      document.documentElement.style.setProperty("--radius-card", `${currentRadius}px`);
+      document.documentElement.style.setProperty("--radius-control", `${ctrl}px`);
+      document.getElementById("radius-readout").textContent = `${currentRadius}px / ${ctrl}px`;
+      renderInspector();
+    }
+
+    function renderInspector() {
+      const t = THEMES[currentTheme];
+      const isDrift = currentMode === "drift";
+      const surfaceShown = isDrift ? "#1e293b / #171717" : t.surfaceCard;
+      const actionShown = isDrift ? "#2563eb (genérico)" : t.actionPrimary;
+      const radiusShown = isDrift ? "20px / 4px / 999px" : `${currentRadius}px`;
+
+      document.getElementById("dot-surface").style.background = isDrift ? "#1e293b" : t.surfaceCard;
+      document.getElementById("val-surface").textContent = surfaceShown;
+      document.getElementById("dot-action").style.background = isDrift ? "#2563eb" : t.actionPrimary;
+      document.getElementById("val-action").textContent = actionShown;
+      document.getElementById("val-radius").textContent = radiusShown;
+
+      const codeBox = document.getElementById("code-box");
+      if (isDrift) {
+        codeBox.innerHTML =
+`<span class="c-p">/* Prompt sem contrato de tokens */</span>
+<span class="c-k">.card-1</span> { <span class="c-a">border-radius: 20px</span>; background: #1e293b; }
+<span class="c-k">.card-2</span> { <span class="c-a">border-radius: 4px</span>;  background: #18181b; }
+<span class="c-k">.btn</span>    { <span class="c-a">background: #2563eb</span>; border-radius: 999px; }
+<span class="c-p">// Cada geração da IA muda a identidade.</span>`;
+      } else {
+        codeBox.innerHTML =
+`<span class="c-p">/* design.tokens.json (W3C DTCG) */</span>
+{ <span class="c-s">"action"</span>: { <span class="c-s">"$type"</span>: <span class="c-s">"color"</span>,
+  <span class="c-s">"$value"</span>: <span class="c-s">"${t.oklch}"</span> } }
+
+<span class="c-p">/* app.css — Tailwind v4 @theme */</span>
+<span class="c-k">@theme</span> {
+  --surface-card: <span class="c-s">${t.surfaceCard}</span>;
+  --action-primary: <span class="c-s">${t.actionPrimary}</span>;
+  --radius-card: <span class="c-s">${currentRadius}px</span>;
+}`;
+      }
+    }
+
+    function flashSaved() {
+      const btn = document.getElementById("save-btn");
+      btn.textContent = "Salvo com tokens";
+      setTimeout(() => { btn.textContent = "Salvar alterações"; }, 1400);
+    }
+
+    function flashTest() {
+      const pill = document.getElementById("ui-env-pill");
+      pill.textContent = "Ping 200 OK · 76 ms";
+      setTimeout(() => { pill.textContent = "Produção · Saudável"; }, 1600);
+    }
+
+    renderInspector();
+  </script>
+</body>
+</html>
